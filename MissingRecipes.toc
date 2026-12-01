@@ -1,0 +1,25 @@
+## Interface: 16001
+## Title: Missing Recipes
+## Notes: Lists the recipes your professions are still missing and everything you need to learn each one: trainer, vendor (stock, price, Merchant's Favor), drops, quests, reputation, skill and level. /mr
+## Version: 0.1.0
+## IconTexture: Interface\Icons\INV_Scroll_04
+## OptionalDeps: QuestieDB, TomTom, Auctionator
+## SavedVariables: MissingRecipesDB, MissingRecipesLog
+## SavedVariablesPerCharacter: MissingRecipesCharDB
+## AddonCompartmentFunc: MissingRecipes_OnCompartmentClick
+## AddonCompartmentFuncOnEnter: MissingRecipes_OnCompartmentEnter
+## AddonCompartmentFuncOnLeave: MissingRecipes_OnCompartmentLeave
+
+Log.lua
+Core.lua
+Data\Recipes.lua
+Data\Npcs.lua
+Data\Zones.lua
+Player.lua
+Questie.lua
+Model.lua
+Detail.lua
+Waypoint.lua
+Merchant.lua
+Tooltip.lua
+UI.lua
