@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Missing Recipes
 ## Notes: Lists the recipes your professions are still missing and everything you need to learn each one: trainer, vendor (stock, price, Merchant's Favor), drops, quests, reputation, skill and level. /mr
-## Version: 0.2.0
+## Version: 0.3.0
 ## IconTexture: Interface\Icons\INV_Scroll_04
 ## OptionalDeps: QuestieDB, TomTom, Auctionator
 ## SavedVariables: MissingRecipesDB, MissingRecipesLog

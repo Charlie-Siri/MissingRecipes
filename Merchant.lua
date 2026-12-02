@@ -7,6 +7,13 @@ local P, M = ns.Player, ns.Model
 local V = {}
 ns.Merchant = V
 
+-- The vendor window can filter its list (e.g. "usable items only"); then a missing recipe proves nothing.
+local function Filtered()
+    if not (GetMerchantFilter and LE_LOOT_FILTER_ALL) then return false end
+    local ok, filter = pcall(GetMerchantFilter)
+    return ok and filter ~= nil and filter ~= LE_LOOT_FILTER_ALL
+end
+
 local function ItemInfo(index)
     local name, price, numAvailable, extendedCost
     if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
@@ -42,7 +49,11 @@ function V.Scan()
     if not npcID or not GetMerchantNumItems or not GetMerchantItemID then return {} end
     local found = {}
     local vendorName = UnitName("npc")
-    for index = 1, GetMerchantNumItems() do
+    local count = GetMerchantNumItems() or 0
+    if count > 0 then
+        ns.db.visits[npcID] = { at = time(), items = count, filtered = Filtered() or nil, vendor = vendorName }
+    end
+    for index = 1, count do
         local itemID = GetMerchantItemID(index)
         local known = itemID and M.byTeach[itemID]
         if known then
@@ -54,16 +65,73 @@ function V.Scan()
             found[#found + 1] = { recipe = known.recipe, profession = known.profession, entry = entry, itemID = itemID }
         end
     end
-    log.info("Merchant %s (%d): %d recipe items recorded", tostring(vendorName), npcID, #found)
-    return found
+    log.info("Merchant %s (%d): %d recipe items recorded (of %d items listed%s)", tostring(vendorName), npcID, #found, count,
+        ns.db.visits[npcID] and ns.db.visits[npcID].filtered and ", vendor filter on" or "")
+    return found, npcID
 end
 
-local function Alert(found)
+-- The last time you opened a vendor, or nil. Visits from before visits were saved are taken from the newest recipe
+-- you saw there.
+function V.LastVisit(npcID)
+    return ns.db.visits[npcID]
+end
+
+-- Was the recipe on sale the last time you opened this vendor? Returns nil (never visited, or the filter was on),
+-- true, or false and whether you had seen it there on an earlier visit.
+function V.OnSaleAtLastVisit(recipe, npcID)
+    local visit = V.LastVisit(npcID)
+    if not visit or visit.filtered or not recipe.teach then return nil end
+    local entry = ns.db.stock[recipe.teach] and ns.db.stock[recipe.teach][npcID]
+    if entry and (entry.at or 0) >= visit.at - 5 then return true end
+    return false, entry ~= nil
+end
+
+-- Recipes the data says this vendor sells, that you're missing, and that weren't on sale just now.
+local function NotOnSale(npcID, found)
+    local shown = {}
+    for _, f in ipairs(found) do shown[f.itemID] = true end
+    local out = {}
+    for itemID, known in pairs(M.byTeach) do
+        local recipe = known.recipe
+        if not shown[itemID] and P.Skill(known.profession) and not P.Knows(recipe.spell) and M.ForMyFaction(recipe) then
+            for _, v in ipairs(recipe.vendors or {}) do
+                if v.npc == npcID and (not v.faction or v.faction == P.Faction()) then out[#out + 1] = itemID break end
+            end
+        end
+    end
+    table.sort(out)
+    return out
+end
+
+-- Visits saved before this existed: the newest recipe seen at each vendor marks a visit.
+ns.Listen("LOADED", function()
+    local added = 0
+    for _, vendors in pairs(ns.db.stock) do
+        for npcID, entry in pairs(vendors) do
+            local v = ns.db.visits[npcID]
+            if entry.at and (not v or (v.derived and entry.at > v.at)) then
+                ns.db.visits[npcID] = { at = entry.at, vendor = entry.vendor, derived = true }
+                if not v then added = added + 1 end
+            end
+        end
+    end
+    if added > 0 then log.info("Vendor visits taken from earlier recipe sightings: %d vendors", added) end
+end)
+
+local function Alert(found, npcID)
     local missing = {}
     for _, f in ipairs(found) do
         if P.Skill(f.profession) and not P.Knows(f.recipe.spell) and M.ForMyFaction(f.recipe) then
             missing[#missing + 1] = f
         end
+    end
+    local absent = npcID and not (ns.db.visits[npcID] and ns.db.visits[npcID].filtered) and NotOnSale(npcID, found) or {}
+    if #absent > 0 then log.info("Not on sale at NPC %d though the data lists them: %s", npcID, table.concat(absent, ", ")) end
+    if ns.db.settings.merchantAlert and #absent > 0 then
+        local links = {}
+        for _, itemID in ipairs(absent) do links[#links + 1] = ns.Detail.ItemLink(itemID) end
+        ns.Print("Not on sale here right now (the data says this vendor sells %s): %s", #absent == 1 and "it" or "them",
+            table.concat(links, ", "))
     end
     if #missing == 0 or not ns.db.settings.merchantAlert then return end
     ns.Print("This vendor sells %d %s you're missing:", #missing, ns.Plural(#missing, "recipe"))
@@ -82,8 +150,8 @@ end
 
 ns.On("MERCHANT_SHOW", function()
     ns.After(0.3, "MerchantScan", function()   -- the item list fills in right after the window opens
-        local found = V.Scan()
-        Alert(found)
+        local found, npcID = V.Scan()
+        Alert(found, npcID)
         if #found > 0 then ns.Fire("CHANGED") end
     end)
 end)

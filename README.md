@@ -45,7 +45,15 @@ Right-click a recipe to ignore it. Shift-click links it in chat.
 Click any **[x, y]** coordinates to get a TomTom arrow (if installed) or a map pin.
 
 **At vendors**: opening a vendor records the recipes it sells (stock, price, currency) and prints the ones you're
-missing, with "limited, 1 left" and whether you can learn them yet.
+missing, with "limited, 1 left" and whether you can learn them yet. It also prints recipes the data says this vendor
+sells but that aren't on sale ("Not on sale here right now: ...").
+
+**Not on sale**: when you've opened a vendor and a recipe the data lists for it wasn't there, the recipe's detail says
+so on that vendor's line ("Not on sale when you visited (Wed 02 Dec 01:23)"): never seen there means it may not be
+available yet (Blizzard keeps some recipes off sale, like Recipe: Disorienting Smog Potion in December 2026); seen on an
+earlier visit means it was probably sold out. When every vendor you could buy it from was checked and none had it, a
+warning sits at the top of the detail: "Probably not available right now". If the vendor window's item filter was on,
+nothing is claimed. Visits from before this feature are taken from the newest recipe you saw at each vendor.
 
 **Tooltips**: recipe items say "Missing recipe: needs Alchemy 125 (you have 110)" or "you can learn it" anywhere you
 see them (Auction House, vendors, loot, chat links).
@@ -110,6 +118,8 @@ Sandbox use case `MissingRecipes/alchemy-guide` (in `addon-sandbox/profile/useca
 reads a vendor recipe, visits the vendor (stock recorded, alert printed), checks a drop recipe, ignores one.
 
 ## Status
+
+v0.3.0, 2026-12-02: recipes missing from a vendor you visited are marked "not on sale" in the detail (and in chat at the vendor).
 
 v0.2.0, 2026-12-02: vendor recipes say where to buy them in the list (town and zone), and search finds recipes by town.
 

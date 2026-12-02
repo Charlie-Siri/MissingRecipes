@@ -120,7 +120,7 @@ local FILES = { "Log.lua", "Core.lua", "Data/Recipes.lua", "Data/Npcs.lua", "Dat
 local function Boot(opts)
     InstallAPI(opts)
     _G.__eventFrames = {}
-    _G.MissingRecipesDB, _G.MissingRecipesCharDB, _G.MissingRecipesLog = nil, nil, nil
+    _G.MissingRecipesDB, _G.MissingRecipesCharDB, _G.MissingRecipesLog = opts.db, nil, nil
     local ns = {}
     for _, file in ipairs(FILES) do assert(loadfile(ROOT .. "/" .. file))("MissingRecipes", ns) end
     Fire("ADDON_LOADED", "MissingRecipes")
@@ -189,6 +189,37 @@ check(has(durelle.search, "area380"), "search finds recipes by the town they're 
 ns.Subzones[248196] = { 380, "The Crossroads", true }
 check(has(plain(ns.Model.SourceText(durelle)), "near Area380, Area17"), "just outside a town: near it")
 ns.Subzones[248196] = { 380, "The Crossroads" }
+
+-- Not on sale: you opened the vendor and the recipe wasn't listed
+local teach = durelle.recipe.teach
+local now = os.time()
+ns.db.stock[teach] = nil
+ns.db.visits[248196] = { at = now, items = 30 }
+text = DetailText(ns, 1250794)
+check(has(text, "Not on sale when you visited"), "vendor line says it wasn't on sale at your last visit")
+check(has(text, "may not be available yet"), "never seen there: may not be available yet")
+check(has(text, "Probably not available right now"), "every vendor checked and none had it: warning at the top")
+check(not has(text, "Stock: not checked yet"), "no 'not checked yet' for a vendor you visited")
+ns.db.stock[teach] = { [248196] = { stock = 1, at = now - 86400, vendor = "Apothecary Durelle" } }
+text = DetailText(ns, 1250794)
+check(has(text, "probably sold out"), "seen on an earlier visit but not the last: probably sold out")
+ns.db.visits[248196].filtered = true
+text = DetailText(ns, 1250794)
+check(not has(text, "Not on sale") and not has(text, "not available right now"), "vendor window filter on: no claim")
+ns.db.visits[248196] = { at = now, items = 30 }
+ns.db.stock[teach] = { [248196] = { stock = -1, at = now, vendor = "Apothecary Durelle" } }
+text = DetailText(ns, 1250794)
+check(not has(text, "Not on sale") and not has(text, "not available right now") and has(text, "Stock: unlimited"), "on sale at the last visit: no warning")
+ns.db.stock[teach] = nil
+ns.db.visits = {}
+
+-- Visits from before they were saved come from the newest recipe seen at that vendor
+ns = Boot({ questie = true, db = { stock = {
+    [250996] = { [248196] = { stock = -1, at = 1000, vendor = "Apothecary Durelle" } },
+    [250995] = { [248196] = { stock = -1, at = 2000, vendor = "Apothecary Durelle" } } } } })
+check(ns.db.visits[248196] and ns.db.visits[248196].at == 2000 and ns.db.visits[248196].derived, "old saves: the last visit is the newest recipe seen there")
+check(ns.Merchant.OnSaleAtLastVisit({ teach = 250996 }, 248196) == false, "a recipe last seen before that visit wasn't on sale then")
+check(ns.Merchant.OnSaleAtLastVisit({ teach = 250995 }, 248196) == true, "the newest one was")
 check(has(text, "bind on pickup"), "bind-on-pickup recipe item")
 check(has(text, "+1 vendor for the other faction"), "Alliance vendor hidden and counted for Horde")
 check(not has(text, "Auction House"), "no Auction House section for bind-on-pickup")

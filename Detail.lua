@@ -255,6 +255,44 @@ function D.PriceText(entry, recipe)
     return "Price: " .. table.concat(parts, " + ") .. (entry and "" or C(DIM, " (from the data)"))
 end
 
+-- "Not on sale" note for one vendor (nil when it was on sale or never checked).
+local function NotOnSaleText(recipe, npcID)
+    local onSale, seenBefore = ns.Merchant.OnSaleAtLastVisit(recipe, npcID)
+    if onSale ~= false then return nil end
+    local visit = ns.Merchant.LastVisit(npcID)
+    local when = date("%a %d %b %H:%M", visit.at)
+    if seenBefore then
+        return C(BAD, ("Not on sale when you visited (%s)."):format(when)) .. C(DIM, " You saw it here before: probably sold out (limited stock restocks after a while).")
+    end
+    return C(BAD, ("Not on sale when you visited (%s)."):format(when)) .. C(DIM, " The vendor didn't list it: it may not be available yet (Blizzard keeps some recipes off sale).")
+end
+
+-- Every vendor of the recipe you could buy from was checked and none had it: a warning for the top of the detail.
+function D.Availability(row)
+    local recipe = row.recipe
+    if row.otherFaction or not recipe.vendors then return nil end
+    local checked, absent, unchecked, names = 0, 0, 0, {}
+    for _, item in ipairs(M.Vendors(recipe)) do
+        local onSale = ns.Merchant.OnSaleAtLastVisit(recipe, item.npc.id)
+        if onSale == nil then unchecked = unchecked + 1
+        else
+            checked = checked + 1
+            if onSale == false then
+                absent = absent + 1
+                names[#names + 1] = ("%s (%s)"):format(item.npc.name or "?", date("%d %b", ns.Merchant.LastVisit(item.npc.id).at))
+            end
+        end
+    end
+    if absent == 0 or absent < checked then return nil end
+    local others = #(recipe.source or {}) > 1 and " Its other sources (below) may still work." or ""
+    if unchecked == 0 then
+        return C(BAD, "Probably not available right now: ") .. ("no vendor had it on sale when you visited: %s."):format(table.concat(names, ", "))
+            .. C(DIM, " Blizzard may be keeping it off sale for now, or it was sold out." .. others)
+    end
+    return C(WARN, "Possibly not available right now: ") .. ("%s didn't have it on sale when you visited; %d other %s not checked yet."):format(
+        table.concat(names, ", "), unchecked, ns.Plural(unchecked, "vendor")) .. C(DIM, others)
+end
+
 function D.Vendors(row, lines)
     local recipe = row.recipe
     local seen = {}
@@ -288,8 +326,9 @@ function D.Vendors(row, lines)
             lines[#lines + 1] = SUB .. C(WARN, "Travels between: " .. table.concat(zones, ", ")
                 .. (v.areas[#v.areas] == -1 and " and more" or "") .. ".")
         end
-        lines[#lines + 1] = SUB .. D.StockText(seen[v.npc])
-        local price = D.PriceText(seen[v.npc], recipe)
+        local absent = NotOnSaleText(recipe, v.npc)
+        lines[#lines + 1] = SUB .. (absent or D.StockText(seen[v.npc]))
+        local price = D.PriceText(not absent and seen[v.npc] or nil, recipe)
         if price then lines[#lines + 1] = SUB .. price end
     end
     if theirs > 0 and #mine > 0 then
@@ -519,6 +558,8 @@ function D.Build(row)
     end
     local recipe = row.recipe
     lines[#lines + 1] = D.Verdict(row)
+    local availability = D.Availability(row)
+    if availability then lines[#lines + 1] = availability end
     if row.otherFaction then lines[#lines + 1] = C(BAD, "Only the other faction can get this recipe.") end
     Heading("Requirements")
     D.Requirements(row, lines)

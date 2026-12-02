@@ -21,6 +21,9 @@ local DB_DEFAULTS = {
     },
     -- What you saw at vendors: stock[recipeItemID][npcID] = { stock = n (-1 unlimited), price, costs, at, vendor }
     stock = {},
+    -- When you last opened each vendor: visits[npcID] = { at, items (all items it listed), filtered (the vendor
+    -- window's filter may have hidden some) }. A recipe the data says it sells but missing from that visit is "not on sale".
+    visits = {},
 }
 local CHAR_DEFAULTS = {
     ignored = {},     -- [spellID] = true
