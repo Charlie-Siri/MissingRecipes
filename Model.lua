@@ -156,7 +156,12 @@ function M.Missing(profID)
                 sources = otherFaction and (recipe.source or {}) or sources, otherFaction = otherFaction,
                 blockers = M.Blockers(recipe, skill), ignored = ns.char.ignored[recipe.spell] == true }
             row.category = row.ignored and M.Category.IGNORED or M.CategoryFor(recipe, skill)
-            row.search = name:lower()
+            -- Search also finds where it's sold: "tarren" lists everything sold in Tarren Mill.
+            local where = {}
+            for _, item in ipairs(M.Vendors(recipe)) do
+                where[#where + 1] = P.NpcPlace(item.npc.id, item.npc.area or item.vendor.area) or ""
+            end
+            row.search = (name .. " " .. table.concat(where, " ")):lower()
             rows[#rows + 1] = row
         end
     end
@@ -182,13 +187,53 @@ function M.Passes(row, query, settings)
     return false
 end
 
--- Short source text for a list row: "Vendor · Drop"
+-- The vendors of a recipe this character can buy from, best first: in your zone, then on your continent, then
+-- standing still before roaming; then by name. Returns the list of { npc, vendor }.
+function M.Vendors(recipe)
+    local here, continent = P.MapID(), P.Continent()
+    local list = {}
+    for _, v in ipairs(recipe.vendors or {}) do
+        local npc = ns.Questie.Npc(v.npc) or { id = v.npc, area = v.area }
+        if (not v.faction or v.faction == P.Faction()) and P.FriendlyTo(npc.faction) then
+            local map = ns.UiMapByArea[npc.area or v.area or 0]
+            list[#list + 1] = { npc = npc, vendor = v, here = here ~= nil and map == here,
+                near = continent ~= nil and map ~= nil and ((ns.ContinentOfMap or {})[map] or map) == continent }
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.here ~= b.here then return a.here end
+        if a.near ~= b.near then return a.near end
+        local ar, br = a.vendor.areas ~= nil, b.vendor.areas ~= nil
+        if ar ~= br then return br end
+        return (a.npc.name or "") < (b.npc.name or "")
+    end)
+    return list
+end
+
+-- Where to buy it, for the list: "Tarren Mill, Hillsbrad Foothills" (+N other vendors), or nil.
+function M.VendorPlace(recipe)
+    local list = M.Vendors(recipe)
+    local first = list[1]
+    if not first then return nil end
+    local npc, v = first.npc, first.vendor
+    local place = v.areas and ("travels around " .. (P.AreaName(npc.area or v.area) or "?"))
+        or P.NpcPlace(npc.id, npc.area or v.area) or "?"
+    if #list > 1 then place = place .. ns.Color(ns.DIM, (" +%d"):format(#list - 1)) end
+    return place
+end
+
+-- Short source text for a list row: "Vendor (Tarren Mill, Hillsbrad Foothills) · Drop"
 function M.SourceText(row)
     if #row.sources == 0 then return ns.Color(ns.DIM, "Source unknown") end
     local parts = {}
     for _, source in ipairs(row.sources) do
         local def = M.SOURCES[source] or { label = source, color = "c0c0c0" }
-        parts[#parts + 1] = ns.Color(def.color, def.label)
+        local text = ns.Color(def.color, def.label)
+        if source == "vendor" and not row.otherFaction then
+            local place = M.VendorPlace(row.recipe)
+            if place then text = text .. ns.Color("dddddd", " (" .. place .. ns.Color("dddddd", ")")) end
+        end
+        parts[#parts + 1] = text
     end
     return table.concat(parts, ns.Color(ns.DIM, " · "))
 end

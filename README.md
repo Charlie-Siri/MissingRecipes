@@ -14,7 +14,10 @@ Open it with **`/mr`** (or the addon compartment button, or a key binding under 
 - **Within 25 skill points**
 - **Later**
 
-Each row shows how you get it (Trainer, Vendor, Drop, Quest, Object, Crafted) and the skill it needs, coloured
+Each row shows how you get it (Trainer, Vendor, Drop, Quest, Object, Crafted) and the skill it needs. Vendor recipes
+also say where to buy them: **Vendor (Tarren Mill, Hillsbrad Foothills +2)** names the town and zone of the best vendor
+for you (in your zone first, then on your continent), and how many other vendors sell it. The search box finds
+recipes by town or zone too ("tarren", "booty bay"). coloured
 green (you have it), blue (close) or red (far). Search box and filters: source type, "Learnable now",
 "Other faction" (recipes only the other faction can get, hidden by default) and "Ignored".
 Right-click a recipe to ignore it. Shift-click links it in chat.
@@ -28,7 +31,7 @@ Right-click a recipe to ignore it. Shift-click links it in chat.
   or **tradeable** (buy it from players or the Auction House).
 - **Trainer**: the trainers of your faction who teach that skill level, nearest (your zone) first, with coordinates.
   A trainer's rank comes from their title (Journeyman 150, Expert 225, Artisan 300).
-- **Vendor**: every vendor for your faction, with coordinates, roaming vendors' zones, and
+- **Vendor**: every vendor for your faction, with town, zone and coordinates, roaming vendors' zones, and
   **stock**: limited (how many you saw, and when), unlimited, or not checked yet. Price you saw, or the Merchant's
   Favor cost from the data.
 - **Drop** (needs QuestieDB): each monster that drops it with level, Elite/Rare and location. When many monsters drop
@@ -66,6 +69,7 @@ see them (Auction House, vendors, loot, chat links).
 | Names, titles, factions, coordinates of 574 recipe vendors and profession trainers; zone maps | QuestieDB (GPL-3.0), bundled in `Data/Npcs.lua`, `Data/Zones.lua` |
 | Which monsters drop a recipe, chests and containers, quest names, starters, prerequisites | QuestieDB, read in game when it's installed (optional) |
 | Vendor stock and prices | What **you** see at vendors (no database has WoW Forever's live stock) |
+| The town or area each vendor and trainer stands in (Tarren Mill, Booty Bay...) | The game's map exploration overlays (WorldMapOverlay and related tables, Classic Era client, via [wago.tools](https://wago.tools)), in `Data/Subzones.lua`: an NPC inside an overlay's rectangle is in that area, "near" it within 15 map pixels; cities have no overlays, so the city is the place |
 | Your skill, known recipes, level, reputation, Merchant's Favor, money, quests | The game |
 
 Coverage measured on 2026-11-29: QuestieDB knows the monsters for 651 of 747 drop recipes (12 more come from
@@ -74,7 +78,8 @@ objects), 1,501 of 1,512 vendor locations, and 193 of 194 recipe quests.
 Rebuild the bundled data after What's Training or QuestieDB update (needs luajit and python3 with `cbor2`):
 
 ```sh
-tools/build_data.sh
+tools/build_data.sh                 # everything, including the subzones
+python3 tools/build_subzones.py     # just Data/Subzones.lua (downloads the map tables into build/db2 the first time)
 ```
 
 ## Inspiration
@@ -105,6 +110,8 @@ Sandbox use case `MissingRecipes/alchemy-guide` (in `addon-sandbox/profile/useca
 reads a vendor recipe, visits the vendor (stock recorded, alert printed), checks a drop recipe, ignores one.
 
 ## Status
+
+v0.2.0, 2026-12-02: vendor recipes say where to buy them in the list (town and zone), and search finds recipes by town.
 
 v0.1.0, 2026-11-29. Passes the offline tests and the sandbox use case. **Not tested in game yet.** Check these first:
 

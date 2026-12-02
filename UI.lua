@@ -130,6 +130,7 @@ local function BuildList(parent)
         b.sub:SetPoint("BOTTOMLEFT", b.icon, "BOTTOMRIGHT", 6, 1)
         b.sub:SetPoint("RIGHT", -40, 0)
         b.sub:SetJustifyH("LEFT")
+        if b.sub.SetWordWrap then b.sub:SetWordWrap(false) end   -- long places end in "..." instead of wrapping
         b.skill = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         b.skill:SetPoint("RIGHT", -4, 0)
         b.headerText = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")

@@ -245,12 +245,31 @@ function P.AreaName(areaID)
     if areaNames[areaID] == nil then
         local name = C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(areaID)
         if not name and ns.Dungeons[areaID] then name = ns.Dungeons[areaID][1] end
+        if not name and ns.AreaNames then name = ns.AreaNames[areaID] end
         areaNames[areaID] = name or false
     end
     return areaNames[areaID] or ("zone " .. areaID)
 end
 
 -- The uiMapID the player is on (for "in your zone" sorting), or nil.
+-- "Tarren Mill, Hillsbrad Foothills", "near Lakeshire, Redridge Mountains", or just the zone ("Orgrimmar") for an NPC
+-- (bundled data: the map overlay its position falls in, see tools/build_subzones.py). Names in the client's language
+-- when it knows the area, the bundled English name otherwise.
+function P.NpcPlace(npcID, area)
+    local zone = area and P.AreaName(area)
+    local sub = npcID and ns.Subzones and ns.Subzones[npcID]
+    if not sub then return zone end
+    local name = (C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(sub[1])) or sub[2]
+    if not zone or name == zone then return name end
+    return ("%s%s, %s"):format(sub[3] and "near " or "", name, zone)
+end
+
+-- Continent uiMap of the player (nil if unknown).
+function P.Continent()
+    local map = P.MapID()
+    return map and ((ns.ContinentOfMap or {})[map] or map) or nil
+end
+
 function P.MapID()
     return C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player") or nil
 end

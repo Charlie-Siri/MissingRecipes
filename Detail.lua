@@ -24,8 +24,8 @@ local RANK_LABELS = { [1] = "Elite", [2] = "Rare Elite", [3] = "Boss", [4] = "Ra
 local function Coord(v) return ("%.1f"):format(v) end
 
 -- "Zone [x, y]" where the coordinates are a waypoint link when the zone has a map.
-function D.Place(area, x, y, label)
-    local zone = area and P.AreaName(area)
+function D.Place(area, x, y, label, npcID)
+    local zone = area and (npcID and P.NpcPlace(npcID, area) or P.AreaName(area))
     local dungeon = area and ns.Dungeons[area]
     if dungeon then zone = ("%s (dungeon in %s)"):format(dungeon[1], P.AreaName(dungeon[2]) or "?") end
     if not zone then return C(DIM, "location unknown") end
@@ -217,7 +217,7 @@ function D.Trainers(row, lines)
             lines[#lines + 1] = BULLET .. C(DIM, ("+%d more in %s"):format(#found - i + 1, table.concat(zones, ", ")))
             break
         end
-        lines[#lines + 1] = ("%s%s - %s%s"):format(BULLET, NpcText(npc), D.Place(npc.area, npc.x, npc.y, npc.name), HereTag(npc, here))
+        lines[#lines + 1] = ("%s%s - %s%s"):format(BULLET, NpcText(npc), D.Place(npc.area, npc.x, npc.y, npc.name, npc.id), HereTag(npc, here))
     end
 end
 
@@ -281,7 +281,7 @@ function D.Vendors(row, lines)
     end)
     for _, item in ipairs(mine) do
         local npc, v = item.npc, item.vendor
-        lines[#lines + 1] = ("%s%s - %s%s"):format(BULLET, NpcText(npc), D.Place(npc.area or v.area, npc.x, npc.y, npc.name), HereTag(npc, here))
+        lines[#lines + 1] = ("%s%s - %s%s"):format(BULLET, NpcText(npc), D.Place(npc.area or v.area, npc.x, npc.y, npc.name, npc.id), HereTag(npc, here))
         if v.areas then
             local zones = {}
             for _, area in ipairs(v.areas) do if area > 0 then zones[#zones + 1] = P.AreaName(area) end end

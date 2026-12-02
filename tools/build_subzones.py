@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Builds Data/Subzones.lua: the town or area each bundled NPC stands in ("Tarren Mill", "Booty Bay").
+
+The game's own map exploration overlays say which named area covers which part of a zone map: each
+WorldMapOverlay row is a rectangle on the zone's 1002x668 map with the area it reveals. An NPC whose
+position (from Data/Npcs.lua) falls inside an overlay is in that area; the smallest overlay wins when
+they nest. An NPC within 15 pixels of one counts as "near" it. Cities have no overlays: the zone is
+the city itself.
+
+Usage: python3 tools/build_subzones.py            (downloads the tables into build/db2 the first time)
+
+Tables from wago.tools (Classic Era client): WorldMapOverlay, UiMapXMapArt, UiMap, AreaTable.
+"""
+import collections
+import csv
+import math
+import os
+import re
+import sys
+import urllib.request
+from datetime import date
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DB2 = os.path.join(ROOT, "build", "db2")
+TABLES = ("WorldMapOverlay", "UiMapXMapArt", "UiMap", "AreaTable")
+URL = "https://wago.tools/db2/{}/csv?product=wow_classic_era"
+MAP_W, MAP_H = 1002, 668
+NEAR_PX = 15
+
+
+def table(name):
+    path = os.path.join(DB2, name + ".csv")
+    if not os.path.exists(path):
+        os.makedirs(DB2, exist_ok=True)
+        req = urllib.request.Request(URL.format(name), headers={"User-Agent": "Mozilla/5.0 (data builder)"})
+        with urllib.request.urlopen(req, timeout=60) as resp, open(path, "wb") as out:
+            out.write(resp.read())
+        print(f"Downloaded {name}.csv")
+    with open(path, encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def lua_str(s):
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def main():
+    art_to_map = {int(r["UiMapArtID"]): int(r["UiMapID"]) for r in table("UiMapXMapArt")}
+    names = {int(r["ID"]): r["AreaName_lang"] for r in table("AreaTable")}
+    parents = {int(r["ID"]): int(r["ParentUiMapID"]) for r in table("UiMap")}
+    kinds = {int(r["ID"]): int(r["Type"]) for r in table("UiMap")}
+    overlays = collections.defaultdict(list)   # uiMapID -> [(areaID, left, top, right, bottom)]
+    for r in table("WorldMapOverlay"):
+        ui_map = art_to_map.get(int(r["UiMapArtID"]))
+        area = int(r["AreaID_0"])
+        if not ui_map or not area:
+            continue
+        top, bottom, left, right = (int(r[k]) for k in ("HitRectTop", "HitRectBottom", "HitRectLeft", "HitRectRight"))
+        if bottom <= top or right <= left:   # no hit rectangle: use the texture's
+            left, top = int(r["OffsetX"]), int(r["OffsetY"])
+            right, bottom = left + int(r["TextureWidth"]), top + int(r["TextureHeight"])
+        overlays[ui_map].append((area, left, top, right, bottom))
+
+    zones_src = open(os.path.join(ROOT, "Data", "Zones.lua"), encoding="utf-8").read()
+    ui_by_area = {int(a): int(m) for a, m in re.findall(r"\[(\d+)\] = (\d+),", zones_src.split("ns.UiMapByArea")[1].split("}")[0])}
+    npcs_src = open(os.path.join(ROOT, "Data", "Npcs.lua"), encoding="utf-8").read()
+    npcs = re.findall(r'\[(\d+)\] = \{ "(?:[^"\\]|\\.)*", (?:"(?:[^"\\]|\\.)*"|nil), (?:"\w*"|nil), (\d+), ([\d.]+), ([\d.]+) \}', npcs_src)
+
+    inside, near, out = 0, 0, []
+    for nid, area, x, y in npcs:
+        ui_map = ui_by_area.get(int(area), 0)
+        px, py = float(x) / 100 * MAP_W, float(y) / 100 * MAP_H
+        best, best_near = None, None
+        for sub, left, top, right, bottom in overlays.get(ui_map, []):
+            if left <= px <= right and top <= py <= bottom:
+                size = (right - left) * (bottom - top)
+                if not best or size < best[0]:
+                    best = (size, sub)
+            else:
+                d = math.hypot(max(left - px, 0, px - right), max(top - py, 0, py - bottom))
+                if d <= NEAR_PX and (not best_near or d < best_near[0]):
+                    best_near = (d, sub)
+        if best:
+            inside += 1
+            out.append(f"    [{nid}] = {{ {best[1]}, {lua_str(names.get(best[1], '?'))} }},")
+        elif best_near:
+            near += 1
+            out.append(f"    [{nid}] = {{ {best_near[1]}, {lua_str(names.get(best_near[1], '?'))}, true }},")
+
+    # Zone map -> continent map (to prefer vendors on your own continent).
+    continent = {}
+    for ui_map in sorted(parents):
+        m, seen = ui_map, set()
+        while m in parents and kinds.get(m) != 2 and m not in seen:   # Type 2 = continent
+            seen.add(m)
+            m = parents[m]
+        if kinds.get(m) == 2 and m != ui_map:
+            continent[ui_map] = m
+
+    # English zone names, for when the client doesn't name an area (C_Map.GetAreaInfo returns nil).
+    zone_ids = set(ui_by_area) | {int(a) for _, a, _, _ in npcs}
+    zone_names = {a: names[a] for a in sorted(zone_ids) if a in names}
+
+    path = os.path.join(ROOT, "Data", "Subzones.lua")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(f"""-- Generated by tools/build_subzones.py on {date.today()}. Do not edit by hand: run tools/build_subzones.py.
+-- From the game's map tables (WorldMapOverlay, UiMapXMapArt, UiMap, AreaTable; Classic Era client, via wago.tools):
+-- the named area each bundled NPC stands in, from the map exploration overlays.
+-- [npcID] = {{ areaID, English name [, true = just outside it ("near")] }}
+local _, ns = ...
+ns.Subzones = {{
+""" + "\n".join(out) + "\n}\n\n-- uiMapID of a zone -> uiMapID of its continent\nns.ContinentOfMap = {\n"
+                + "\n".join(f"    [{m}] = {c}," for m, c in sorted(continent.items())) + "\n}\n"
+                + "\n-- English area names (fallback when the client doesn't know an area)\nns.AreaNames = {\n"
+                + "\n".join(f"    [{a}] = {lua_str(n)}," for a, n in zone_names.items()) + "\n}\n")
+    print(f"Wrote {path}: {inside} NPCs inside a named area, {near} near one, "
+          f"{len(npcs) - inside - near} in a city or the open (zone only), of {len(npcs)}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

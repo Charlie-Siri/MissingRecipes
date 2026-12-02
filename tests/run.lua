@@ -114,7 +114,7 @@ local function RunTimers()
     end
 end
 
-local FILES = { "Log.lua", "Core.lua", "Data/Recipes.lua", "Data/Npcs.lua", "Data/Zones.lua", "Player.lua", "Questie.lua",
+local FILES = { "Log.lua", "Core.lua", "Data/Recipes.lua", "Data/Npcs.lua", "Data/Zones.lua", "Data/Subzones.lua", "Player.lua", "Questie.lua",
     "Model.lua", "Detail.lua", "Waypoint.lua", "Merchant.lua", "Tooltip.lua", "UI.lua" }
 
 local function Boot(opts)
@@ -180,6 +180,15 @@ text = DetailText(ns, 1250794)
 check(has(text, "Apothecary Durelle <Alchemist>"), "vendor name and title")
 check(has(text, "Stock: not checked yet"), "stock unknown before a visit")
 check(has(text, "45 Merchant's Favor at the vendor (you have 30)") and has(text, "[x] 45 Merchant's Favor"), "Merchant's Favor checked against what you have")
+-- Where to buy it, in the list and the detail: the town from the map overlays (The Crossroads = area 380)
+local durelle = RowFor(ns, 1250794)
+local src = plain(ns.Model.SourceText(durelle))
+check(has(src, "Vendor (Area380, Area17)"), "list says where the vendor is: " .. src)
+check(has(text, "Apothecary Durelle <Alchemist> - Area380, Area17"), "detail names the town before the zone")
+check(has(durelle.search, "area380"), "search finds recipes by the town they're sold in")
+ns.Subzones[248196] = { 380, "The Crossroads", true }
+check(has(plain(ns.Model.SourceText(durelle)), "near Area380, Area17"), "just outside a town: near it")
+ns.Subzones[248196] = { 380, "The Crossroads" }
 check(has(text, "bind on pickup"), "bind-on-pickup recipe item")
 check(has(text, "+1 vendor for the other faction"), "Alliance vendor hidden and counted for Horde")
 check(not has(text, "Auction House"), "no Auction House section for bind-on-pickup")

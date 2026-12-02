@@ -40,3 +40,9 @@ SOFTWARE.
 In game, Missing Recipes also reads QuestieDB directly when it is installed (drops, quests, extra NPCs).
 
 https://github.com/Questie/Questie
+
+## Map tables (Data/Subzones.lua)
+
+`Data/Subzones.lua` is computed by `tools/build_subzones.py` from World of Warcraft Classic Era client tables
+(WorldMapOverlay, UiMapXMapArt, UiMap, AreaTable) as published by [wago.tools](https://wago.tools). Area names and map
+data are Blizzard Entertainment's; only the derived NPC-to-area table and English area names are bundled.
