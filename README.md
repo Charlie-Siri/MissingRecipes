@@ -88,8 +88,9 @@ rebuild. So far: Pix Xizzix in Booty Bay doesn't sell the five flask recipes (Ti
 Wisdom, Chromatic Resistance, Petrification). That was his Season of Discovery stock; on Forever his shop had 26
 items and no recipes (2026-12-02 and 12-04). They come from boss drops and the AH instead.
 
-Rebuild the bundled data after What's Training or QuestieDB update. Note: the What's Training installed on
-2026-12-14 adds a `questFaction` key the build doesn't handle yet, so a rebuild stops until that's added. (needs luajit and python3 with `cbor2`):
+Rebuild the bundled data after What's Training or QuestieDB update (needs luajit and python3 with `cbor2`).
+Note: the What's Training installed on 2026-12-14 adds a `questFaction` key the build doesn't handle yet, so a
+rebuild stops until that's added.
 
 ```sh
 tools/build_data.sh                 # everything, including the subzones
