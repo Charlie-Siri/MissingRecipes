@@ -83,7 +83,13 @@ see them (Auction House, vendors, loot, chat links).
 Coverage measured on 2026-11-29: QuestieDB knows the monsters for 651 of 747 drop recipes (12 more come from
 objects), 1,501 of 1,512 vendor locations, and 193 of 194 recipe quests.
 
-Rebuild the bundled data after What's Training or QuestieDB update (needs luajit and python3 with `cbor2`):
+Corrections checked in game live in `tools/build_data.py` (`NOT_SOLD_BY`, `ADD_SOURCES`) and are applied on every
+rebuild. So far: Pix Xizzix in Booty Bay doesn't sell the five flask recipes (Titans, Supreme Power, Distilled
+Wisdom, Chromatic Resistance, Petrification). That was his Season of Discovery stock; on Forever his shop had 26
+items and no recipes (2026-12-02 and 12-04). They come from boss drops and the AH instead.
+
+Rebuild the bundled data after What's Training or QuestieDB update. Note: the What's Training installed on
+2026-12-14 adds a `questFaction` key the build doesn't handle yet, so a rebuild stops until that's added. (needs luajit and python3 with `cbor2`):
 
 ```sh
 tools/build_data.sh                 # everything, including the subzones

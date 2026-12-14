@@ -27,6 +27,30 @@ TRAINER_WORDS = {
 NOT_TRAINER = ["suppl", "recipe", "vendor", "goods"]
 
 
+# --- Corrections to What's Training, checked in game ----------------------------------------------------
+# Vendor -> recipe items it does NOT sell on WoW Forever. Pix Xizzix (Booty Bay) sold the flask recipes for
+# Tarnished Undermine Reals in Season of Discovery; on Forever his shop has none (an Alchemy 300 character
+# opened it on 2026-12-02 and 2026-12-04: 26 items, 0 recipes).
+NOT_SOLD_BY = {227853: {13518, 13519, 13520, 13521, 13522}}
+# Recipe item -> sources to add, for recipes left with none after the corrections above.
+ADD_SOURCES = {13518: ["drop"]}   # Flask of Petrification: the world dragons (Emeriss, Lethon, Taerar, Azuregos)
+
+
+def correct(r):
+    teach = r.get("teach")
+    vendors = [v for v in r.get("vendors", []) if teach not in NOT_SOLD_BY.get(v["npc"], ())]
+    if len(vendors) == len(r.get("vendors", [])):
+        return
+    if vendors:
+        r["vendors"] = vendors
+    else:
+        del r["vendors"]
+        r["source"] = [s for s in r.get("source", []) if s != "vendor"]
+    r["source"] = r.get("source", []) + [s for s in ADD_SOURCES.get(teach, []) if s not in r.get("source", [])]
+    if not r["source"]:
+        sys.exit(f"recipe {r['spell']}: no source left after corrections (add one to ADD_SOURCES)")
+
+
 # --- Recipes --------------------------------------------------------------------------------------------
 KEY_ORDER = ["spell", "skill", "creates", "count", "teach", "source", "cost", "merchantFavor", "reputation",
              "bound", "level", "rank", "faction", "side", "autoLearned", "vendors", "quests"]
@@ -40,6 +64,7 @@ for prof in sorted(recipes, key=int):
         if "reputation" in r:   # flat {id, standing, name, id, standing, name} -> list of {id, standing, name}
             rep = r["reputation"]
             r["reputation"] = [rep[i:i + 3] for i in range(0, len(rep), 3)]
+        correct(r)
         for v in r.get("vendors", []):
             npc_ids.add(v["npc"])
         unknown = set(r) - set(KEY_ORDER)
