@@ -45,10 +45,13 @@ end
 
 -- Scan the open merchant. Returns the recipes found: { {recipe, profession, entry} ... }
 function V.Scan()
-    local npcID = ns.NpcIDFromGUID(UnitGUID and UnitGUID("npc"))
+    local guid = UnitGUID and UnitGUID("npc")
+    if ns.IsSecret(guid) then log.debug("The game hides this vendor from addons (instance): not scanned") return {} end
+    local npcID = ns.NpcIDFromGUID(guid)
     if not npcID or not GetMerchantNumItems or not GetMerchantItemID then return {} end
     local found = {}
     local vendorName = UnitName("npc")
+    if ns.IsSecret(vendorName) then vendorName = nil end
     local count = GetMerchantNumItems() or 0
     if count > 0 then
         ns.db.visits[npcID] = { at = time(), items = count, filtered = Filtered() or nil, vendor = vendorName }

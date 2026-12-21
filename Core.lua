@@ -112,9 +112,12 @@ function ns.Money(copper)
     return table.concat(parts, " ")
 end
 
+-- In instances the client can hide unit names and GUIDs from addons: using such a value is an error.
+function ns.IsSecret(v) return issecretvalue ~= nil and issecretvalue(v) == true end
+
 -- "Creature-0-1-2-3-<npcID>-<spawn>" -> npcID
 function ns.NpcIDFromGUID(guid)
-    if type(guid) ~= "string" then return nil end
+    if ns.IsSecret(guid) or type(guid) ~= "string" then return nil end
     local kind, _, _, _, _, id = strsplit("-", guid)
     if kind == "Creature" or kind == "Vehicle" then return tonumber(id) end
 end

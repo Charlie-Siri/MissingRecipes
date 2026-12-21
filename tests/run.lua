@@ -241,6 +241,27 @@ check(has(alert, "This vendor sells 1 recipe you're missing") and has(alert, "li
 text = DetailText(ns, 1250794)
 check(has(text, "Stock: limited, 1 when you looked on " .. os.date("%Y-%m-%d")), "detail shows the stock you saw")
 check(has(text, "Price: 45 Merchant's Favor"), "detail shows the price you saw")
+
+-- In an instance (a repair bot in a raid) the vendor's GUID and name are secret: no scan, no error
+local realSplit, visitsBefore = _G.strsplit, ns.db.visits[248196].at
+_G.issecretvalue = function(v) return v == world.secret or v == "Secret Bot" end
+_G.strsplit = function(sep, s) if _G.issecretvalue(s) then error("string conversion on a secret string value") end return realSplit(sep, s) end
+world.secret = _G.UnitGUID("npc")
+ns.db.visits[248196].at = 1
+chat = {}
+Fire("MERCHANT_SHOW")
+Fire("MERCHANT_UPDATE")
+RunTimers()
+check(ns.db.visits[248196].at == 1, "hidden vendor: nothing recorded")
+local errors = 0
+for _, line in ipairs(_G.MissingRecipesLog.lines or {}) do if line:find("ERROR", 1, true) then errors = errors + 1 end end
+check(errors == 0 and #chat == 0, "hidden vendor: no errors or chat (" .. errors .. " errors, " .. #chat .. " lines)")
+world.secret, world.merchant.name = nil, "Secret Bot"
+Fire("MERCHANT_SHOW")
+RunTimers()
+check(ns.db.visits[248196].at > 1 and ns.db.visits[248196].vendor == nil, "only the name hidden: recorded without a name")
+_G.issecretvalue, _G.strsplit = nil, realSplit
+ns.db.visits[248196].at = visitsBefore
 world.merchant = nil
 
 -- Quest + trainer (Camping 101), Horde quests only

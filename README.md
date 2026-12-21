@@ -126,6 +126,8 @@ reads a vendor recipe, visits the vendor (stock recorded, alert printed), checks
 
 ## Status
 
+v0.3.2, 2026-12-21: no more errors at vendors inside instances (a repair bot in a raid). The game hides the vendor's ID from addons there, so the addon skips it. Tested offline (`tests/run.lua`).
+
 v0.3.0, 2026-12-02: recipes missing from a vendor you visited are marked "not on sale" in the detail (and in chat at the vendor).
 
 v0.2.0, 2026-12-02: vendor recipes say where to buy them in the list (town and zone), and search finds recipes by town.
